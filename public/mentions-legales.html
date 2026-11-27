@@ -28,7 +28,7 @@
     <main>
       <a class="back" href="/">← Retour à IA•News</a>
       <h1>Mentions légales</h1>
-      <p>Dernière mise à jour : 12 novembre 2026.</p>
+      <p>Dernière mise à jour : 27 novembre 2026.</p>
 
       <h2>Éditeur du site</h2>
       <p>
@@ -56,10 +56,13 @@
 
       <h2>Données personnelles</h2>
       <p>
-        <strong>Aucun cookie n'est déposé, aucun traceur n'est installé, aucune mesure d'audience
-        n'est réalisée.</strong> Le site ne conserve aucune donnée de visite. Seul un réglage de
-        thème (clair ou sombre) et un cache local d'articles lus sont enregistrés dans votre
-        navigateur (<code>localStorage</code>), et n'en sortent jamais.
+        <strong>Aucun cookie n'est déposé et aucun traceur publicitaire n'est installé.</strong>
+        La seule mesure d'audience est un compteur de visites global, affiché en bas de page :
+        votre navigateur interroge au plus une fois par jour un service externe (Abacus), sans
+        cookie. Ce service ne voit que les informations techniques de la requête (adresse IP,
+        type de navigateur) ; il ne reçoit aucune donnée de navigation. Seul un réglage de thème
+        (clair ou sombre), un cache local d'articles lus et la date de la dernière visite comptée
+        sont enregistrés dans votre navigateur (<code>localStorage</code>), et n'en sortent jamais.
       </p>
 
       <h2>Services tiers</h2>
@@ -84,6 +87,11 @@
           <strong>Images</strong> — les vignettes sont chargées directement depuis les serveurs de
           leurs éditeurs, qui reçoivent à cette occasion les informations techniques habituelles
           d'une requête web (adresse IP, type de navigateur).
+        </li>
+        <li>
+          <strong>Compteur de visites</strong> — le total affiché en bas de page provient de
+          <code>abacus.jasoncameron.dev</code> : au plus un appel par jour et par navigateur, sans
+          cookie, qui transmet l'adresse IP technique de la requête.
         </li>
       </ul>
 

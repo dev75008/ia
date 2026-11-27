@@ -1483,13 +1483,19 @@ figure {
   white-space: nowrap;
 }
 
+.visit-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
 .footer-legal a {
   color: var(--muted);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.footer-legal a:hover,
+}.footer-legal a:hover,
 .footer-legal a:focus-visible {
   color: var(--accent);
 }

@@ -1,4 +1,5 @@
 import Audience from './Audience.jsx'
+import VisitCounter from './VisitCounter.jsx'
 import { clockLabel } from '../lib/format.js'
 
 export default function Footer({ stats, updatedAt }) {
@@ -21,6 +22,7 @@ export default function Footer({ stats, updatedAt }) {
         <div className="footer-meta">
           <Audience updatedAt={updatedAt} />
           <p>{stats.sources} sources · {stats.articles} articles · dernière édition {clockLabel(updatedAt)}</p>
+          <VisitCounter />
           <p className="footer-legal">
             © {new Date().getFullYear()} IA•News · Les contenus appartiennent à leurs éditeurs.
             {' · '}
