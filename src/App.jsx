@@ -85,6 +85,15 @@ export default function App() {
 
   const closeReader = useCallback(() => setReaderArticle(null), [])
 
+  // Survol d'une carte : le module du lecteur et l'extraction démarrent avant le
+  // clic. Le clic rejoint la lecture déjà lancée au lieu de la recommencer.
+  const prefetchReader = useCallback((article) => {
+    if (!article?.translated) return
+    Promise.all([import('./reader.js'), import('./components/Reader.jsx')])
+      .then(([reader]) => reader.startReading(article))
+      .catch(() => {})
+  }, [])
+
   const online = !error && allArticles.length > 0
   const today = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(Date.now())
 
@@ -121,6 +130,7 @@ export default function App() {
           loading={loading}
           total={total}
           onOpen={openReader}
+          onPrefetch={prefetchReader}
         />
         <Feed
           filters={filters}
@@ -132,6 +142,7 @@ export default function App() {
           error={error}
           translatedCount={stats.translated}
           onOpen={openReader}
+          onPrefetch={prefetchReader}
           onRefresh={reload}
         />
         <Sources sources={sources} />

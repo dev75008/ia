@@ -1,24 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, LoaderCircle, X } from 'lucide-react'
 import './reader.css'
-import {
-  cleanBlocks, fetchArticleText, readCached, translateBlocks, translateProxy, writeCached,
-} from '../reader.js'
+import { startReading, subscribeReading, translateProxy } from '../reader.js'
 import { readerLede } from '../lib/format.js'
 
 // Lecteur de traduction immersive, chargé à la demande (React.lazy) : le code
-// d'extraction et de traduction ne pèse pas sur le chargement initial.
+// d'extraction et de traduction ne pèse pas sur le chargement initial. Les
+// paragraphes s'affichent au fur et à mesure de la traduction.
 export default function Reader({ article, onClose }) {
   const dialogRef = useRef(null)
-  const abortRef = useRef(null)
   const [state, setState] = useState(() => {
-    const cached = readCached(article.id)
-    return {
-      status: cached ? 'ready' : 'loading',
-      blocks: cached?.blocks || [],
-      progress: 0,
-      error: '',
-    }
+    const { cached, job } = startReading(article)
+    if (cached) return { status: 'ready', blocks: cached.blocks, progress: 1, error: '', job: null }
+    return { status: 'loading', blocks: [], progress: 0, error: '', job }
   })
 
   useEffect(() => {
@@ -27,35 +21,24 @@ export default function Reader({ article, onClose }) {
     document.documentElement.classList.add('reader-open')
     return () => {
       document.documentElement.classList.remove('reader-open')
-      abortRef.current?.abort()
     }
   }, [])
 
   useEffect(() => {
-    if (state.status !== 'loading') return undefined
-    const controller = new AbortController()
-    abortRef.current = controller
-    ;(async () => {
-      try {
-        const raw = await fetchArticleText(article.link, controller.signal)
-        const blocks = cleanBlocks(raw, article)
-        if (blocks.length < 3) throw new Error('article non extractible')
-        const translated = await translateBlocks(blocks, {
-          signal: controller.signal,
-          onProgress: (done, total) => setState((current) => ({ ...current, progress: done / total })),
-        })
-        if (controller.signal.aborted) return
-        writeCached(article.id, translated)
-        setState({ status: 'ready', blocks: translated, progress: 1, error: '' })
-      } catch (cause) {
-        if (controller.signal.aborted) return
-        setState({ status: 'error', blocks: [], progress: 0, error: cause.message })
-      }
-    })()
-    return () => controller.abort()
-  }, [article, state.status])
+    if (!state.job) return undefined
+    return subscribeReading(state.job, (job) => {
+      setState({
+        status: job.error ? 'error' : job.done ? 'ready' : 'loading',
+        blocks: job.blocks,
+        progress: job.done ? 1 : job.progress,
+        error: job.error,
+        job: state.job,
+      })
+    })
+  }, [state.job])
 
   const close = () => dialogRef.current?.close()
+  const percent = state.progress ? ` ${Math.round(state.progress * 100)} %` : ''
 
   return (
     <dialog
@@ -82,18 +65,7 @@ export default function Reader({ article, onClose }) {
         </header>
 
         <div className="reader-body">
-          {state.status === 'loading' ? (
-            <div className="reader-loading" role="status" aria-live="polite">
-              {readerLede(article.description) ? <p className="reader-lede">{readerLede(article.description)}</p> : null}
-              <p className="reader-progress">
-                <LoaderCircle className="spin" size={16} aria-hidden="true" />
-                Extraction et traduction de l’article…{state.progress ? ` ${Math.round(state.progress * 100)} %` : ''}
-              </p>
-              <div className="reader-skeleton" aria-hidden="true">
-                {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
-              </div>
-            </div>
-          ) : state.status === 'error' ? (
+          {state.status === 'error' ? (
             <div className="reader-error">
               <strong>La traduction immersive n’a pas abouti.</strong>
               <p>{state.error}. L’article reste lisible via Google Traduction ou chez l’éditeur.</p>
@@ -107,10 +79,29 @@ export default function Reader({ article, onClose }) {
               </div>
             </div>
           ) : (
-            <article className="reader-content">
+            <>
               {readerLede(article.description) ? <p className="reader-lede">{readerLede(article.description)}</p> : null}
-              {state.blocks.map((block, index) => <p key={index}>{block}</p>)}
-            </article>
+
+              {state.status === 'loading' ? (
+                <div className="reader-loading" role="status" aria-live="polite">
+                  <p className="reader-progress">
+                    <LoaderCircle className="spin" size={16} aria-hidden="true" />
+                    Extraction et traduction de l’article…{percent}
+                  </p>
+                  {state.blocks.length ? null : (
+                    <div className="reader-skeleton" aria-hidden="true">
+                      {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {state.blocks.length ? (
+                <article className="reader-content">
+                  {state.blocks.map((block, index) => <p key={index}>{block}</p>)}
+                </article>
+              ) : null}
+            </>
           )}
         </div>
 

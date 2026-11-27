@@ -12,6 +12,7 @@ export default function Feed({
   error,
   translatedCount,
   onOpen,
+  onPrefetch,
   onRefresh,
 }) {
   const { category, source, scope, sort, categories, availableSources, visible, set, reset, more } = filters
@@ -90,7 +91,7 @@ export default function Feed({
         <div className="story-grid">
           {loading ? <SkeletonGrid count={9} /> : feed.length ? (
             feed.slice(0, visible).map((article, index) => (
-              <ArticleCard article={article} index={index} key={article.link} onOpen={onOpen} />
+              <ArticleCard article={article} index={index} key={article.link} onOpen={onOpen} onPrefetch={onPrefetch} />
             ))
           ) : (
             <div className="empty">

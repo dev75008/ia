@@ -3,7 +3,7 @@ import { ArrowUpRight, Clock3 } from 'lucide-react'
 import CardMedia from './CardMedia.jsx'
 import { languageName, readMinutes, relativeDate } from '../lib/format.js'
 
-function ArticleCard({ article, index, onOpen }) {
+function ArticleCard({ article, index, onOpen, onPrefetch }) {
   return (
     <a
       className="article-card"
@@ -12,6 +12,8 @@ function ArticleCard({ article, index, onOpen }) {
       rel={article.translated ? undefined : 'noopener noreferrer'}
       style={{ '--i': index }}
       onClick={(event) => onOpen(event, article)}
+      onMouseEnter={() => onPrefetch?.(article)}
+      onFocus={() => onPrefetch?.(article)}
       title={article.translated ? 'Lire la traduction en français' : undefined}
     >
       <CardMedia image={article.image} title={article.title} translated={article.translated} />

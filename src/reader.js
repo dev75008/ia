@@ -1,13 +1,18 @@
 // Lecture immersive : extraction du texte de l'article via Jina Reader, puis
 // traduction à la demande vers le français via l'endpoint public de Google
-// Traduction (CORS ouvert). Rien n'est stocké côté site : le texte est extrait
-// au moment du clic, gardé en session, et l'original reste la référence.
+// Traduction (CORS ouvert). Rien n'est hébergé : le texte est extrait au
+// moment du clic, gardé en cache local, et l'original reste la référence.
 
 const READER_ENDPOINT = 'https://r.jina.ai/'
 const TRANSLATE_ENDPOINT = 'https://translate.googleapis.com/translate_a/single'
-const CACHE_PREFIX = 'ianews-reader-v1:'
+const CACHE_PREFIX = 'ianews-reader-v2:'
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const CACHE_MAX_ENTRIES = 40
 const MAX_CHARS = 30000
-const CHUNK_CHARS = 1200
+// Un paquet plus gros réduit le nombre d'allers-retours ; quatre requêtes en
+// parallèle masquent la latence de l'endpoint public.
+const CHUNK_CHARS = 3000
+const PARALLEL_CHUNKS = 4
 
 const JUNK = [
   /^title:/i,
@@ -77,6 +82,8 @@ export async function fetchArticleText(link, signal) {
     } catch (error) {
       if (signal?.aborted) throw error
       lastError = error
+      // Blocage ou quota du service : réessayer avec un autre sélecteur ne sert à rien.
+      if (/HTTP (403|429)/.test(error.message)) break
     }
   }
   throw lastError || new Error('extraction impossible')
@@ -120,8 +127,9 @@ async function translateChunk(text, signal) {
 
 // Regroupe les paragraphes par paquets pour limiter le nombre de requêtes ;
 // l'endpoint conserve les doubles sauts de ligne, ce qui permet de retrouver
-// la structure d'origine au retour.
-export async function translateBlocks(blocks, { signal, onProgress } = {}) {
+// la structure d'origine au retour. Les paquets arrivent dans l'ordre, même
+// quand ils sont traduits en parallèle : `onGroup` rend le texte au fil de l'eau.
+export async function translateBlocks(blocks, { signal, onProgress, onGroup } = {}) {
   const groups = []
   let current = []
   let length = 0
@@ -139,6 +147,15 @@ export async function translateBlocks(blocks, { signal, onProgress } = {}) {
   const results = new Array(groups.length)
   let cursor = 0
   let done = 0
+  let flushed = 0
+
+  const flush = () => {
+    while (flushed < results.length && results[flushed] !== undefined) {
+      const parts = results[flushed].split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
+      onGroup?.(parts, flushed, results.length)
+      flushed += 1
+    }
+  }
 
   const worker = async () => {
     while (cursor < groups.length) {
@@ -146,29 +163,142 @@ export async function translateBlocks(blocks, { signal, onProgress } = {}) {
       cursor += 1
       results[index] = await translateChunk(groups[index].join('\n\n'), signal)
       done += 1
+      flush()
       onProgress?.(done, groups.length)
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(3, groups.length) }, worker))
+  await Promise.all(Array.from({ length: Math.min(PARALLEL_CHUNKS, groups.length) }, worker))
   return results.flatMap((text) => text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean))
 }
 
-export function readCached(id) {
+function localStore() {
   try {
-    const raw = sessionStorage.getItem(CACHE_PREFIX + id)
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
+function cacheKeys(store) {
+  const keys = []
+  for (let index = 0; index < store.length; index += 1) {
+    const key = store.key(index)
+    if (key && key.startsWith(CACHE_PREFIX)) keys.push(key)
+  }
+  return keys
+}
+
+// Quota plein : on jette les plus anciennes lectures avant de réessayer.
+function pruneCache(store) {
+  const entries = cacheKeys(store)
+    .map((key) => {
+      let at = 0
+      try {
+        at = JSON.parse(store.getItem(key))?.at || 0
+      } catch {
+        at = 0
+      }
+      return { key, at }
+    })
+    .sort((a, b) => a.at - b.at)
+  for (const entry of entries.slice(0, Math.ceil(entries.length / 2))) store.removeItem(entry.key)
+}
+
+export function readCached(id) {
+  const store = localStore()
+  if (!store) return null
+  try {
+    const raw = store.getItem(CACHE_PREFIX + id)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed?.blocks) && parsed.blocks.length ? parsed : null
+    if (!Array.isArray(parsed?.blocks) || !parsed.blocks.length) return null
+    if (Date.now() - (parsed.at || 0) > CACHE_TTL_MS) {
+      store.removeItem(CACHE_PREFIX + id)
+      return null
+    }
+    return parsed
   } catch {
     return null
   }
 }
 
 export function writeCached(id, blocks) {
+  const store = localStore()
+  if (!store || !blocks.length) return
+  const payload = JSON.stringify({ blocks, at: Date.now() })
   try {
-    sessionStorage.setItem(CACHE_PREFIX + id, JSON.stringify({ blocks, at: Date.now() }))
+    store.setItem(CACHE_PREFIX + id, payload)
+    const keys = cacheKeys(store)
+    if (keys.length > CACHE_MAX_ENTRIES) pruneCache(store)
   } catch {
-    // quota plein : la lecture reste possible, simplement non mémorisée
+    pruneCache(store)
+    try {
+      store.setItem(CACHE_PREFIX + id, payload)
+    } catch {
+      // Quota toujours plein : la lecture reste possible, simplement non mémorisée.
+    }
   }
+}
+
+// Une seule lecture par article : le survol de la carte peut lancer le travail,
+// le clic le rejoint au lieu de tout recommencer.
+const jobs = new Map()
+
+function notify(job) {
+  for (const listener of job.listeners) listener(job)
+}
+
+export function startReading(article) {
+  const cached = readCached(article.id)
+  if (cached) return { cached, job: null }
+
+  const running = jobs.get(article.id)
+  if (running) return { cached: null, job: running }
+
+  const job = {
+    blocks: [],
+    total: 0,
+    progress: 0,
+    error: '',
+    done: false,
+    listeners: new Set(),
+    controller: new AbortController(),
+  }
+  jobs.set(article.id, job)
+
+  ;(async () => {
+    try {
+      const raw = await fetchArticleText(article.link, job.controller.signal)
+      const blocks = cleanBlocks(raw, article)
+      if (blocks.length < 3) throw new Error('article non extractible')
+      await translateBlocks(blocks, {
+        signal: job.controller.signal,
+        onProgress: (done, total) => {
+          job.total = total
+          job.progress = total ? done / total : 0
+          notify(job)
+        },
+        onGroup: (parts) => {
+          job.blocks = job.blocks.concat(parts)
+          notify(job)
+        },
+      })
+      writeCached(article.id, job.blocks)
+    } catch (cause) {
+      if (!job.controller.signal.aborted) job.error = cause.message || 'lecture impossible'
+    } finally {
+      job.done = true
+      notify(job)
+      jobs.delete(article.id)
+    }
+  })()
+
+  return { cached: null, job }
+}
+
+export function subscribeReading(job, listener) {
+  job.listeners.add(listener)
+  listener(job)
+  return () => job.listeners.delete(listener)
 }

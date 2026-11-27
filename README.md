@@ -67,10 +67,12 @@ sur les traductions.
 
 Un clic simple sur un article traduit ouvre un **lecteur intégré** : le corps de l'article
 est extrait à la demande (Jina Reader), traduit vers le français (Google Traduction), puis
-affiché dans le site. Le titre et le résumé viennent du snapshot ; le texte est mémorisé
-pour la session, jamais stocké ni republié.
+affiché dans le site. Le titre et le résumé viennent du snapshot ; le texte est gardé dans le
+cache local du navigateur (sept jours), jamais republié.
 
 - `Ctrl`/`Cmd`-clic et clic milieu continuent d'ouvrir directement l'éditeur.
+- Les paragraphes apparaissent au fil de la traduction, sans attendre la fin de l'article.
+- Le survol d'une carte lance l'extraction en avance : le clic rejoint le travail déjà commencé.
 - En cas d'échec d'extraction, le lecteur propose la page traduite par Google ou
   l'original.
 - Rien n'est hébergé : seul le texte transite au moment du clic, l'original fait foi.
@@ -113,7 +115,7 @@ compteurs reposent sur CSS, `IntersectionObserver` et `requestAnimationFrame`. L
 de traduction est chargé à la demande (chunk séparé), la recherche est différée
 (`useDeferredValue`) et les filtres passent par `startTransition`.
 
-- Bundle initial : ~250 Ko (78 Ko gzip) + 6 Ko pour le lecteur, contre 366 Ko (123 Ko gzip)
+- Bundle initial : ~250 Ko (78 Ko gzip) + 8 Ko pour le lecteur, contre 366 Ko (123 Ko gzip)
   avec GSAP.
 - Plus de re-rendu global périodique : l'horloge n'est plus un état rafraîchi toutes les 30 s.
 - Image du hero en `fetchpriority="high"`, cartes en `loading="lazy"` et `decoding="async"`.

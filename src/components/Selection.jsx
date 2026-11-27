@@ -3,7 +3,7 @@ import CardMedia from './CardMedia.jsx'
 import SkeletonGrid from './SkeletonGrid.jsx'
 import { relativeDate, readMinutes } from '../lib/format.js'
 
-export default function Selection({ lead, selection, loading, total, onOpen }) {
+export default function Selection({ lead, selection, loading, total, onOpen, onPrefetch }) {
   return (
     <section className="feed reveal" id="une" aria-labelledby="une-title">
       <div className="wrap">
@@ -24,6 +24,8 @@ export default function Selection({ lead, selection, loading, total, onOpen }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(event) => onOpen(event, lead)}
+            onMouseEnter={() => onPrefetch?.(lead)}
+            onFocus={() => onPrefetch?.(lead)}
             title={lead.translated ? 'Lire la traduction en français' : undefined}
           >
             {lead.image ? <CardMedia image={lead.image} title={lead.title} translated={lead.translated} eager /> : null}
@@ -42,7 +44,7 @@ export default function Selection({ lead, selection, loading, total, onOpen }) {
 
         <div className="story-grid">
           {loading ? <SkeletonGrid count={6} /> : selection.map((article, index) => (
-            <ArticleCard article={article} index={index} key={article.link} onOpen={onOpen} />
+            <ArticleCard article={article} index={index} key={article.link} onOpen={onOpen} onPrefetch={onPrefetch} />
           ))}
         </div>
       </div>
