@@ -9,9 +9,10 @@ const CACHE_PREFIX = 'ianews-reader-v2:'
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const CACHE_MAX_ENTRIES = 40
 const MAX_CHARS = 30000
-// Un paquet plus gros réduit le nombre d'allers-retours ; quatre requêtes en
-// parallèle masquent la latence de l'endpoint public.
-const CHUNK_CHARS = 3000
+// L'endpoint public refuse les URL trop longues : mesuré 200 à 15 300 caractères
+// encodés, 400 à 16 400. On plafonne donc sur la taille *encodée*, sinon un
+// texte chinois de 3 000 caractères dépasse la limite.
+const MAX_QUERY_CHARS = 12000
 const PARALLEL_CHUNKS = 4
 
 const JUNK = [
@@ -115,10 +116,37 @@ export function cleanBlocks(text, article) {
   return blocks
 }
 
+function encodedLength(text) {
+  return encodeURIComponent(text).length
+}
+
+// Un paragraphe plus long que le budget est coupé proportionnellement : on
+// garde l'URL sous la limite sans encoder chaque caractère un par un.
+function splitBlock(block) {
+  const encoded = encodedLength(block)
+  if (encoded <= MAX_QUERY_CHARS) return [block]
+  const size = Math.max(1, Math.floor((block.length * MAX_QUERY_CHARS) / encoded))
+  const parts = []
+  for (let index = 0; index < block.length; index += size) parts.push(block.slice(index, index + size))
+  return parts
+}
+
 async function translateChunk(text, signal) {
   const url = `${TRANSLATE_ENDPOINT}?client=gtx&sl=auto&tl=fr&dt=t&q=${encodeURIComponent(text)}`
   const response = await fetch(url, { signal: withTimeout(signal, 20000) })
-  if (!response.ok) throw new Error(`traduction HTTP ${response.status}`)
+  if (!response.ok) {
+    // 400 sur un texte long : on recoupe au dernier espace et on recommence.
+    if (response.status === 400 && text.length > 200) {
+      const cut = text.lastIndexOf(' ', Math.floor(text.length / 2))
+      const middle = cut > 0 ? cut : Math.floor(text.length / 2)
+      const [left, right] = await Promise.all([
+        translateChunk(text.slice(0, middle), signal),
+        translateChunk(text.slice(middle), signal),
+      ])
+      return left + right
+    }
+    throw new Error(`traduction HTTP ${response.status}`)
+  }
   const data = await response.json()
   const translated = (data?.[0] || []).map((segment) => segment?.[0] || '').join('')
   if (!translated.trim()) throw new Error('traduction vide')
@@ -134,13 +162,16 @@ export async function translateBlocks(blocks, { signal, onProgress, onGroup } = 
   let current = []
   let length = 0
   for (const block of blocks) {
-    if (length + block.length > CHUNK_CHARS && current.length) {
-      groups.push(current)
-      current = []
-      length = 0
+    for (const part of splitBlock(block)) {
+      const partLength = encodedLength(part) + 6
+      if (length + partLength > MAX_QUERY_CHARS && current.length) {
+        groups.push(current)
+        current = []
+        length = 0
+      }
+      current.push(part)
+      length += partLength
     }
-    current.push(block)
-    length += block.length + 2
   }
   if (current.length) groups.push(current)
 
