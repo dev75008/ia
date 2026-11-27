@@ -157,8 +157,7 @@ function renderArticlePage(article, allArticles, relatedArticles = []) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${SITE}/` },
-      { '@type': 'ListItem', position: 2, name: catMeta.label, item: `${SITE}/categorie/${catMeta.slug}/` },
-      { '@type': 'ListItem', position: 3, name: article.title, item: url },
+      { '@type': 'ListItem', position: 2, name: article.title, item: url },
     ],
   }
 
@@ -187,7 +186,7 @@ function renderArticlePage(article, allArticles, relatedArticles = []) {
     return `      <li><a class="item-title" href="${SITE}/article/${related.id}/">${escapeHtml(label)}</a><span class="item-meta">${escapeHtml(related.category || '')} · ${escapeHtml(related.source || '')}</span></li>\n`
   }).join('')
 
-  const crumbs = `    <nav class="crumbs" aria-label="Fil d’Ariane"><a href="${SITE}/">Accueil</a> → <a href="${SITE}/categorie/${catMeta.slug}/">${escapeHtml(catMeta.label)}</a> → ${escapeHtml(catMeta.label)}</nav>`
+  const crumbs = `    <nav class="crumbs" aria-label="Fil d’Ariane"><a href="${SITE}/">Accueil</a> → ${escapeHtml(pageTitle)}</nav>`
 
   return `<!doctype html>
 <html lang="fr" data-theme="dark">
@@ -225,108 +224,10 @@ function renderArticlePage(article, allArticles, relatedArticles = []) {
       <p class="lede">${escapeHtml(stripHtml(article.description || ''))}</p>
       <p class="actions"><a href="${escapeHtml(article.link)}" rel="noopener noreferrer">Lire l’article chez ${escapeHtml(article.source || 'l’éditeur')}</a></p>
       <div class="chips">
-        <a class="chip" href="${SITE}/categorie/${catMeta.slug}/">${escapeHtml(catMeta.label)}</a>
         <a class="chip" href="${SITE}/">Toute l’actualité IA</a>
       </div>
       ${related ? `<h2>A lire aussi sur ${escapeHtml(catMeta.label)}</h2>\n      <ul class="list">\n${related}</ul>\n` : ''}
       <p class="note">Synthèse automatique. Le contenu appartient à son éditeur ; l’original fait foi.</p>
-    </main>
-  </body>
-</html>
-`
-}
-
-// Page statique d'une rubrique : H1 ciblé, description unique orientée
-// longue-traîne, JSON-LD CollectionPage + ItemList et maillage vers les
-// articles de la rubrique. C'est ce qui permet au site de capter les
-// requêtes de fond (« actualité régulation IA », « news modèles »…).
-function renderCategoryPage(name, articles, allCategories, updatedAt) {
-  const meta = categoryMeta(name)
-  const url = `${SITE}/categorie/${meta.slug}/`
-  const latest = articles.slice(0, 40)
-  const featured = latest.slice(0, 6)
-  const rest = latest.slice(6)
-  const publishedLabel = new Intl.DateTimeFormat('fr-FR', {
-    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  }).format(new Date(updatedAt))
-
-  const collectionPage = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: meta.seoTitle,
-    description: meta.desc,
-    url,
-    inLanguage: 'fr-FR',
-    isPartOf: { '@id': `${SITE}/#website` },
-    lastReviewed: updatedAt,
-    hasPart: {
-      '@type': 'ItemList',
-      numberOfItems: articles.length,
-      itemListElement: latest.map((article, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        url: `${SITE}/article/${article.id}/`,
-        name: article.title,
-      })),
-    },
-  }
-  const jsonLd = [collectionPage]
-    .map((block) => JSON.stringify(block).replace(/</g, '\\u003c'))
-    .join('</script><script type="application/ld+json">')
-
-  const renderList = (list, emptyNote) =>
-    list.length
-      ? list
-          .map(
-            (article) => `      <li>
-        <a class="item-title" href="${SITE}/article/${article.id}/">${escapeHtml(truncateTitle(article.title))}</a>
-        <span class="item-meta">${escapeHtml(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(article.date)))} · ${escapeHtml(article.source || '')}</span>
-      </li>`,
-          )
-          .join('\n')
-      : `      <li>${emptyNote}</li>`
-
-  const chips = allCategories
-    .filter((category) => category !== name)
-    .map((category) => `<a class="chip" href="${SITE}/categorie/${categoryMeta(category).slug}/">${escapeHtml(category)}</a>`)
-    .join('\n        ')
-
-  return `<!doctype html>
-<html lang="fr" data-theme="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
-    <title>${escapeHtml(meta.seoTitle)} — IA•News</title>
-    <meta name="description" content="${escapeHtml(meta.desc)}" />
-    <link rel="canonical" href="${url}" />
-    <meta name="robots" content="index,follow" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="IA•News" />
-    <meta property="og:locale" content="fr_FR" />
-    <meta property="og:title" content="${escapeHtml(meta.seoTitle)}" />
-    <meta property="og:description" content="${escapeHtml(meta.desc)}" />
-    <meta property="og:url" content="${url}" />
-    <meta property="og:image" content="${SITE}/images/og-cover.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/favicon.ico" />
-    <script type="application/ld+json">${jsonLd}</script>
-    <style>${PAGE_CSS}
-    </style>
-  </head>
-  <body>
-    <main>
-      <nav class="crumbs" aria-label="Fil d’Ariane"><a href="${SITE}/">Accueil</a> → ${escapeHtml(meta.label)}</nav>
-      <p class="kicker">Rubrique · ${escapeHtml(meta.name)}</p>
-      <h1>${escapeHtml(meta.label)} : actualité IA</h1>
-      <p class="meta">${articles.length} articles · dernière édition ${publishedLabel}</p>
-      ${featured.length ? `<h2>Sélection de la rubrique</h2>\n      <ul class="list">\n${renderList(featured)}\n      </ul>` : ''}
-      ${rest.length ? `<h2>Tous les articles</h2>\n      <ul class="list">\n${renderList(rest)}\n      </ul>` : ''}
-      <div class="chips">
-        <a class="chip" href="${SITE}/">Toute l’actualité IA</a>
-        ${chips}
-      </div>
-      <p class="note">Synthèses automatiques de sources publiques. Le contenu appartient à ses éditeurs ; les originaux font foi.</p>
     </main>
   </body>
 </html>
@@ -389,35 +290,7 @@ function seoPlugin() {
     ],
   }
 
-  // Rubriques réellement présentes dans l'édition courante.
-  const categories = [...new Set(allArticles.map((article) => article.category).filter(Boolean))]
-
-  // « À la une » + liens de rubriques : maillage interne de premier niveau
-  // (chaque rubrique est référencée depuis l'accueil et depuis chaque article).
-  const graphWithCategories = {
-    ...graph,
-    '@graph': [
-      ...graph['@graph'].slice(0, 3),
-      {
-        '@type': 'ItemList',
-        name: 'Rubriques',
-        numberOfItems: categories.length,
-        itemListElement: categories.map((category, index) => ({
-          '@type': 'ListItem',
-          position: index + 1,
-          url: `${SITE}/categorie/${categoryMeta(category).slug}/`,
-          name: category,
-        })),
-      },
-      ...graph['@graph'].slice(3),
-    ],
-  }
-
-  const jsonLdAll = JSON.stringify(graphWithCategories).replace(/</g, '\\u003c')
-
-  const categoryLinks = categories
-    .map((category) => `<a class="cat" href="${SITE}/categorie/${categoryMeta(category).slug}/">${escapeHtml(category)}</a>`)
-    .join('')
+  const jsonLdAll = JSON.stringify(graph).replace(/</g, '\\u003c')
 
   return {
     name: 'ia-news-seo',
@@ -425,15 +298,12 @@ function seoPlugin() {
       const tags = `
     <link rel="canonical" href="${SITE}/" />
     <meta property="og:url" content="${SITE}/" />
-    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
-    <style>.seo-cats{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#0b0b0c;border-top:1px solid #232325}
-.seo-cats a{font:600 12px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#f2f2ef;text-decoration:none;padding:7px 12px;border:1px solid #232325;border-radius:999px}
-.seo-cats a:hover{color:#c6f24e;border-color:#c6f24e}</style>`
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />`
       return html
         .replace('</head>', `${tags}\n  </head>`)
         .replace(
           '</body>',
-          `  <nav class="seo-cats" aria-label="Rubriques IA">\n    ${categoryLinks}\n  </nav>\n  <script type="application/ld+json">${jsonLdAll}</script>\n</body>`,
+          `  <script type="application/ld+json">${jsonLdAll}</script>\n</body>`,
         )
     },
     generateBundle() {
@@ -450,30 +320,12 @@ function seoPlugin() {
         })
       }
 
-      for (const category of categories) {
-        const articles = allArticles.filter((entry) => entry.category === category)
-        this.emitFile({
-          type: 'asset',
-          fileName: `categorie/${categoryMeta(category).slug}/index.html`,
-          source: renderCategoryPage(category, articles, categories, updatedAt),
-        })
-      }
-
       const urls = [`  <url>
     <loc>${SITE}/</loc>
     <lastmod>${updatedAt}</lastmod>
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>`]
-      for (const category of categories) {
-        const meta = categoryMeta(category)
-        urls.push(`  <url>
-    <loc>${SITE}/categorie/${meta.slug}/</loc>
-    <lastmod>${updatedAt}</lastmod>
-    <changefreq>hourly</changefreq>
-    <priority>0.8</priority>
-  </url>`)
-      }
       for (const article of allArticles) {
         if (!article.id) continue
         urls.push(`  <url>
