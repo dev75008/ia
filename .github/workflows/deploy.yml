@@ -59,8 +59,12 @@ jobs:
           AZURE_TRANSLATOR_REGION: ${{ secrets.AZURE_TRANSLATOR_REGION }}
           DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
 
+      # Jeton du beacon Cloudflare Web Analytics. Secret absent : le build
+      # passe sans mesure, aucun script tiers n'est injecté.
       - name: Build React app
         run: npm run build
+        env:
+          VITE_CF_BEACON_TOKEN: ${{ secrets.CF_BEACON_TOKEN }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
