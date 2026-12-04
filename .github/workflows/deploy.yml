@@ -39,6 +39,11 @@ jobs:
       - name: Translation wiring check
         run: node scripts/translate-smoke.mjs
 
+      # Contrôle hors ligne du parseur : verrouille le nettoyage du HTML échappé
+      # et des extraits « lire l'original » qui s'affichaient dans les cartes.
+      - name: Parser regression check
+        run: node scripts/parse-regression.mjs
+
       # Les caches de traduction et de vignettes évitent de refaire le même travail
       # à chaque édition.
       - name: Restore translation and image caches

@@ -49,7 +49,9 @@ export default function App() {
     const countries = new Set(sources.map((entry) => entry.country).filter(Boolean))
     return {
       articles: allArticles.length,
-      sources: sources.filter((entry) => entry.status !== 'error').length || sources.length,
+      // Nombre de flux réellement lus. Un flux protégé par anti-bot reste listé
+      // dans la section Sources, mais il n'est pas compté comme source active.
+      sources: sources.filter((entry) => entry.status === 'ok').length || sources.length,
       languages: langs.size,
       countries: countries.size,
       translated: allArticles.filter((article) => article.translated).length,

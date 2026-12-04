@@ -28,7 +28,15 @@ const EDITION_SIZE = 280
 const MIN_ARTICLES = 100
 const MIN_SOURCES_OK = 10
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 IA-News/2.0'
+// UA honnête, sans imitation de navigateur. The Guardian renvoie 403 aux clients
+// qui se déclarent Chrome sans en avoir l'empreinte TLS ; un UA de lecteur de flux
+// y passe, et les autres sources ne bronchent pas.
+const UA = 'IA-News/2.0 (+https://actuia.duckdns.org; lecteur de flux RSS)'
+// Délai et tentatives : les flux chinois (极客公园) répondent en 1 à 5 s depuis la
+// France mais dépassent les 18 s depuis un runner GitHub. Un second essai suffit
+// dans la plupart des cas.
+const FEED_TIMEOUT = 25_000
+const FEED_ATTEMPTS = 2
 const RELEVANT = /(\bia\b|\bai\b|intelligence artificielle|ia générative|ia agentique|machine learning|apprentissage automatique|deep learning|llm|modèle de langage|agents? intelligents?|chatgpt|openai|anthropic|mistral|gemini|llama|copilot|gpt-|claude|nvidia|robotique|humanoïde|informatique quantique|quantum computing|semi-conducteur|puces? ia|人工智能|生成式|大模型|大语言模型|机器学习|深度学习|智能体|多模态|算法|算力|芯片|半导体|机器人|人形机器人|自动驾驶|数据中心|英伟达|黄仁勋|谷歌|字节跳动|豆包|百度|文心|阿里|通义|腾讯|混元|华为|昇腾|月之暗面|智谱|商汤|科大讯飞)/i
 
 const CATEGORIES = [
@@ -46,6 +54,21 @@ export function categorize(text) {
   const value = text.toLowerCase()
   for (const [name, pattern] of CATEGORIES) if (pattern.test(value)) return name
   return 'Actualité'
+}
+
+// Beaucoup de flux ne publient dans <description> qu'un lien « lire l'original ».
+// Après nettoyage il ne reste qu'un fragment inutile : on vide l'extrait plutôt que
+// d'afficher cette bouillie sous le titre.
+const BOILERPLATE_SUMMARY = /^(cliquez pour (afficher|voir|lire)\b[^]{0,40}|点击查看原文[>。]*|read (the )?(more|original)\b[^]{0,40}|weiterlesen\.?|leggi (tutto|di piu)\b[^]{0,40})$/i
+// WordPress ajoute « L'article <titre> est apparu en premier sur <site> » dans le
+// résumé. C'est la notice du CMS, pas un extrait : elle répétait le titre.
+const WORDPRESS_NOTICE = /(l['’]article\b[^]{0,500}?\best apparu en premier sur\b[^]{0,200}?\.|the post\b[^]{0,500}?\bappeared first on\b[^]{0,200}?\.)/gi
+
+function cleanSummary(text = '') {
+  const value = text.replace(WORDPRESS_NOTICE, ' ').replace(/\s+/g, ' ').trim()
+  if (!value) return ''
+  if (value.length <= 60 && BOILERPLATE_SUMMARY.test(value)) return ''
+  return value
 }
 
 function canonical(link) {
@@ -126,30 +149,118 @@ async function enrichImages(items) {
   console.log(`→ vignettes : ${completed} complétées, ${analysed} pages analysées (budget ${IMAGE_BUDGET})`)
 }
 
-async function fetchFeed(entry) {
+// 401/403/429/451 : le flux existe, mais un anti-bot refuse le robot. On le
+// signale comme « protégé » et non comme panne, pour ne pas faire croire à un
+// incident alors que le site fonctionne.
+const BLOCKED_STATUS = new Set([401, 403, 429, 451])
+
+async function requestFeed(url) {
   const started = Date.now()
   try {
-    const response = await fetch(entry.url, {
+    const response = await fetch(url, {
       headers: { 'user-agent': UA, accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*' },
       redirect: 'follow',
-      signal: AbortSignal.timeout(18_000),
+      signal: AbortSignal.timeout(FEED_TIMEOUT),
     })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    if (!response.ok) {
+      const blocked = BLOCKED_STATUS.has(response.status)
+      return {
+        status: blocked ? 'blocked' : 'error',
+        error: blocked ? `flux protégé par anti-bot (HTTP ${response.status})` : `HTTP ${response.status}`,
+        retry: !blocked && response.status >= 500,
+        ms: Date.now() - started,
+      }
+    }
     const xml = await response.text()
-    if (!/<(item|entry)[\s>]/i.test(xml)) throw new Error('aucun article dans la réponse')
+    if (!/<(item|entry)[\s>]/i.test(xml)) {
+      return { status: 'error', error: 'réponse non RSS (page de blocage ?)', retry: true, ms: Date.now() - started }
+    }
     const items = parseFeed(xml).slice(0, limit)
-    if (!items.length) throw new Error('articles illisibles')
+    if (!items.length) {
+      return { status: 'error', error: 'articles illisibles', retry: false, ms: Date.now() - started }
+    }
+    return { status: 'ok', xml, items, error: null, ms: Date.now() - started }
+  } catch (error) {
+    const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError'
+    return {
+      status: 'error',
+      error: timeout ? `délai dépassé (${FEED_TIMEOUT / 1000} s)` : error.message,
+      retry: true,
+      ms: Date.now() - started,
+    }
+  }
+}
+
+async function requestFeedWithRetry(url) {
+  let outcome = await requestFeed(url)
+  for (let attempt = 1; outcome.status !== 'ok' && outcome.retry && attempt < FEED_ATTEMPTS; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1_500 * attempt))
+    const next = await requestFeed(url)
+    if (next.status === 'ok') return next
+    // Un blocage est définitif : on garde cette cause plutôt qu'un délai dépassé.
+    if (outcome.status === 'blocked') break
+    outcome = next
+  }
+  return outcome
+}
+
+// Repli Google Actualités. 01net (Cloudflare) et L'Usine Digitale (DataDome)
+// refusent tout accès automatisé direct. Google relaie leurs titres, ce qui garde
+// la source suivie sans contourner la protection de l'éditeur ; le site signale
+// alors que le lien passe par Google.
+function cleanFallback(item, fallback) {
+  let title = item.title
+  for (const suffix of fallback.suffixes || []) {
+    if (title.toLowerCase().endsWith(suffix.toLowerCase())) {
+      title = title.slice(0, title.length - suffix.length).trim()
+      break
+    }
+  }
+  // Google ne publie pas de résumé : recopier le titre fabriquerait un faux extrait.
+  return { ...item, title, description: '' }
+}
+
+async function fetchFeed(entry) {
+  const started = Date.now()
+  const primary = await requestFeedWithRetry(entry.url)
+
+  if (primary.status === 'ok') {
     return {
       ...entry,
-      declaredLang: feedLanguage(xml) || entry.lang,
-      items,
+      declaredLang: feedLanguage(primary.xml) || entry.lang,
+      items: primary.items,
       status: 'ok',
+      via: null,
       error: null,
       ms: Date.now() - started,
     }
-  } catch (error) {
-    return { ...entry, items: [], status: 'error', error: error.message, ms: Date.now() - started }
   }
+
+  if (entry.fallback?.url) {
+    const fallback = await requestFeedWithRetry(entry.fallback.url)
+    const via = entry.fallback.via || 'Google Actualités'
+    if (fallback.status === 'ok') {
+      return {
+        ...entry,
+        declaredLang: feedLanguage(fallback.xml) || entry.lang,
+        items: fallback.items.map((item) => cleanFallback(item, entry.fallback)),
+        status: 'ok',
+        via,
+        error: null,
+        ms: Date.now() - started,
+      }
+    }
+    return {
+      ...entry,
+      items: [],
+      status: primary.status,
+      via: null,
+      error: `${primary.error} · repli ${via} : ${fallback.error}`,
+      ms: Date.now() - started,
+    }
+  }
+
+  return { ...entry, items: [], status: primary.status, via: null, error: primary.error, ms: Date.now() - started }
 }
 
 async function pool(entries, size, worker) {
@@ -194,6 +305,7 @@ async function main() {
       seen.add(key)
       collected.push({
         ...item,
+        description: cleanSummary(item.description),
         link: key,
         source: feed.name,
         sourceLang: feed.declaredLang || feed.lang || 'fr',
@@ -204,7 +316,8 @@ async function main() {
       if (collected.length >= 900) break
     }
     feed.kept = kept
-    console.log(`   ${feed.status === 'ok' ? '✓' : '✗'} ${feed.name.padEnd(28)} ${String(kept).padStart(3)} art. ${feed.ms} ms`)
+    const note = feed.via ? ` (via ${feed.via})` : ''
+    console.log(`   ✓ ${feed.name.padEnd(28)} ${String(kept).padStart(3)} art. ${feed.ms} ms${note}`)
   }
 
   // L'édition publie les articles les plus récents. La sélection est arrêtée
@@ -289,6 +402,8 @@ async function main() {
       scope: feed.scope || 'ai',
       status: feed.status,
       count: perSource.get(feed.name) || 0,
+      // Renseigné quand les articles viennent du repli Google, pas du flux direct.
+      via: feed.via || null,
       error: feed.error || null,
     })),
     articles,

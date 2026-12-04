@@ -24,8 +24,11 @@ function safeChar(code) {
 }
 
 export function stripHtml(value = '') {
+  // Certains éditeurs (InfoQ) livrent le HTML échappé : &lt;div&gt; au lieu de
+  // <div>. On décode donc une première fois AVANT de retirer les balises, sinon
+  // le balisage réapparaît en texte brut dans les cartes du site.
   return decodeEntities(
-    value
+    decodeEntities(value)
       .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
       .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<br\s*\/?>/gi, ' ')

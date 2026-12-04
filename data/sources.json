@@ -6,7 +6,12 @@
     "lang": "fr",
     "country": "FR",
     "scope": "tech",
-    "tier": 2
+    "tier": 2,
+    "fallback": {
+      "url": "https://news.google.com/rss/search?q=site%3A01net.com&hl=fr&gl=FR&ceid=FR%3Afr",
+      "via": "Google Actualités",
+      "suffixes": [" - 01net.com", " - 01net"]
+    }
   },
   {
     "name": "爱范儿",
@@ -204,7 +209,12 @@
     "lang": "fr",
     "country": "FR",
     "scope": "tech",
-    "tier": 1
+    "tier": 1,
+    "fallback": {
+      "url": "https://news.google.com/rss/search?q=site%3Ausine-digitale.fr&hl=fr&gl=FR&ceid=FR%3Afr",
+      "via": "Google Actualités",
+      "suffixes": [" - L'Usine Digitale", " - usine-digitale.fr"]
+    }
   },
   {
     "name": "Le Monde Informatique",
