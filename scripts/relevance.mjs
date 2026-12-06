@@ -5,7 +5,11 @@
 // Signaux explicites, dans toutes les langues suivies par l'édition.
 // Volontairement large (labos, matériel, robotique, régulation), mais jamais
 // une simple syllabe : c'est le rôle de SHORT ci-dessous.
-const STRONG = /(intelligence artificielle|artificial intelligence|ia générative|generative ai|ia agentique|agentic ai|machine learning|apprentissage automatique|apprentissage profond|deep learning|réseau(x)? de neurones|neural net|llm|modèle de langage|large language model|modèles? de fondation|foundation model|agents? intelligents?|chatgpt|openai|anthropic|mistral|gemini|llama[ -]?(?:\d|chat|coder)|meta llama|copilot|gpt-|claude|nvidia|robot|humanoïde|informatique quantique|quantum computing|semi-conducteur|puces? ia|data ?cent(er|re)|centres? de données|超智能|人工智能|生成式|大模型|大语言模型|机器学习|深度学习|智能体|多模态|算法|算力|芯片|半导体|机器人|人形机器人|自动驾驶|数据中心|英伟达|黄仁勋|谷歌|字节跳动|豆包|百度|文心|阿里|通义|腾讯|混元|华为|昇腾|月之暗面|智谱|商汤|科大讯飞)/i
+// Les marques généralistes (谷歌, 阿里, 腾讯, 华为, 百度, 字节跳动) sont
+// volontairement absentes : sur un flux tech chinois, elles annoncent aussi bien
+// un lancement de téléphone qu'une levée de fonds. Seuls les noms de produits IA
+// restent (豆包, 文心, 通义, 混元, 昇腾).
+const STRONG = /(intelligence artificielle|artificial intelligence|ia générative|generative ai|ia agentique|agentic ai|machine learning|apprentissage automatique|apprentissage profond|deep learning|réseau(x)? de neurones|neural net|llm|modèle de langage|large language model|modèles? de fondation|foundation model|agents? intelligents?|chatgpt|openai|anthropic|mistral|gemini|llama[ -]?(?:\d|chat|coder)|meta llama|copilot|gpt-|claude|nvidia|robot|humanoïde|informatique quantique|quantum computing|semi-conducteur|puces? ia|data ?cent(er|re)|centres? de données|超智能|人工智能|生成式|大模型|大语言模型|机器学习|深度学习|智能体|多模态|算法|算力|芯片|半导体|机器人|人形机器人|自动驾驶|数据中心|英伟达|黄仁勋|昇腾|豆包|文心|通义|混元|月之暗面|智谱|商汤|科大讯飞)/i
 
 // Formes courtes : « AI » et « IA » ne comptent que si elles sont en capitales
 // et jamais collées à une lettre latine. Un \bai\b insensible à la casse

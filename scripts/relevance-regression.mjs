@@ -73,6 +73,10 @@ reject(
   `El Recuenco es un pueblo donde viven 80 personas y nueve bisontes. Bienvenido (se llama así, no es que le demos la bienvenida) nació en la región.`,
   'es',
 )
+// Sur un flux tech chinois, une marque généraliste n'est pas un sujet IA :
+// lancement de téléphone Huawei, croissance d'AliExpress.
+reject(`un lancement de téléphone Huawei`, `华为Mate X8开售即火爆，以全面进化诠释“华为史上最强大折叠”`, '', 'zh')
+reject(`la croissance d'AliExpress`, `超越eBay冲进前三，速卖通在欧盟关税下迎逆势增长`, '', 'zh')
 
 /* ------------------------------------------------------- doit être gardé */
 
@@ -90,6 +94,9 @@ accept('le sigle dans un titre français', `Me revoilà: j'ai testé l'IA de Met
 // Un idéogramme collé au sigle ne doit pas faire perdre l'article.
 accept('un titre chinois « AI办公 »', `2027年，AI办公广告战才真正打响`, '', 'zh')
 accept('un titre chinois « AI案 »', `Getty诉Stability AI案复盘`, '', 'zh')
+// Les noms de produits IA restent des signaux, eux.
+accept('un modèle chinois nommé', `文心一言发布新版本`, '', 'zh')
+accept('une puce IA nommée', `昇腾生产级推理代码开源`, '', 'zh')
 accept('un centre de données', `La Belgique contraint Google à suspendre la construction d'un data center`)
 // L'italien capitalise souvent la seule initiale : « l'Ia ».
 accept(`l’italien « l'Ia »`, `L’Ia entra in stalla: dal benessere degli animali alla certificazione Dop`, '', 'it')

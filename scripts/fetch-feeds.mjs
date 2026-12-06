@@ -268,6 +268,14 @@ function loadSources() {
   return JSON.parse(readFileSync(SOURCES_FILE, 'utf8'))
 }
 
+// Deux URL différentes portent parfois le même article chez un éditeur chinois
+// (republication, version mobile). Le fil affichait alors deux cartes identiques :
+// la déduplication par lien ne suffit pas, on regarde aussi le titre, à l'intérieur
+// d'une même source pour ne pas confondre deux papiers homonymes d'éditeurs distincts.
+function titleKey(source, title) {
+  return `${source}|${String(title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ').trim()}`
+}
+
 async function main() {
   let sources = loadSources()
   if (only) sources = sources.filter((source) => source.name.toLowerCase() === only.toLowerCase())
@@ -277,6 +285,7 @@ async function main() {
   const fetched = await pool(sources, 6, fetchFeed)
 
   const seen = new Set()
+  const seenTitles = new Set()
   const collected = []
   for (const feed of fetched) {
     if (feed.status !== 'ok') {
@@ -288,7 +297,10 @@ async function main() {
       if (!isRelevant(item.title, item.description, feed.scope, feed.declaredLang || feed.lang)) continue
       const key = canonical(item.link)
       if (seen.has(key)) continue
+      const byTitle = titleKey(feed.name, item.title)
+      if (seenTitles.has(byTitle)) continue
       seen.add(key)
+      seenTitles.add(byTitle)
       collected.push({
         ...item,
         description: cleanSummary(item.description),

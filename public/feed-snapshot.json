@@ -1,7 +1,7 @@
 {
- "updatedAt": "2026-12-06T23:13:03.366Z",
+ "updatedAt": "2026-12-06T23:19:16.071Z",
  "articleCount": 280,
- "sourceCount": 49,
+ "sourceCount": 50,
  "translatedCount": 217,
  "sources": [
   {
@@ -48,7 +48,7 @@
    "country": "CN",
    "scope": "tech",
    "status": "ok",
-   "count": 17,
+   "count": 14,
    "via": null,
    "error": null
   },
@@ -108,7 +108,7 @@
    "country": "US",
    "scope": "tech",
    "status": "ok",
-   "count": 3,
+   "count": 4,
    "via": null,
    "error": null
   },
@@ -119,10 +119,10 @@
    "lang": "en",
    "country": "US",
    "scope": "ai",
-   "status": "error",
+   "status": "ok",
    "count": 0,
    "via": null,
-   "error": "réponse non RSS (page de blocage ?)"
+   "error": null
   },
   {
    "name": "BBC Technology",
@@ -348,7 +348,7 @@
    "country": "US",
    "scope": "ai",
    "status": "ok",
-   "count": 0,
+   "count": 1,
    "via": null,
    "error": null
   },
@@ -576,7 +576,7 @@
    "country": "US",
    "scope": "ai",
    "status": "ok",
-   "count": 4,
+   "count": 5,
    "via": null,
    "error": null
   },
@@ -3869,20 +3869,6 @@
    "category": "Matériel"
   },
   {
-   "id": "a9a3ce036fd9dc01",
-   "title": "Huawei Compagnon",
-   "description": "Le 4 décembre, la nouvelle génération de grand Huawei Mate X8 pliable a inauguré sa première vente. Après le lancement simultané des ventes sur tous les canaux, la plateforme en ligne a été rapidement épuisée, les magasins hors ligne ont rassemblé les clients et les files d'attente d'achat se sont formées de manière ordonnée. La popularité du marché a largement dépassé les attentes. De l'attention croissante lors de ",
-   "originalTitle": "华为Mate X8开售即火爆，以全面进化诠释“华为史上最强大折叠”",
-   "link": "https://www.leiphone.com/category/industrynews/kSA3EwyzOIoVrLlp.html",
-   "source": "雷锋网",
-   "sourceLang": "zh",
-   "country": "CN",
-   "translated": true,
-   "date": "2026-12-04T07:49:00.000Z",
-   "image": "https://static.leiphone.com/uploads/new/images/20261204/6b126dd3d15cf.jpg?imageMogr2/quality/90",
-   "category": "Entreprise"
-  },
-  {
    "id": "536ac8fa3e63cb4d",
    "title": "Ouverture des inscriptions du public pour la conférence annuelle JueJinXLab Rare Earth Nuggets 2026",
    "description": "Axée sur les « nouvelles activités apportées par l'IA », la conférence annuelle 2026JueJinXLab est ouverte à l'inscription du public. Le 26 décembre 2026 (samedi), de 9h00 à 17h00, la conférence annuelle 2026JueJinXLab se tiendra à Shenzhen. Cette conférence est organisée par Rare Earth Nuggets, sur le thème « New Business Brought by AI ». À travers le forum principal, quatre sous-forums, un micro ouvert sur site et ",
@@ -3993,34 +3979,6 @@
    "date": "2026-12-04T07:00:00.000Z",
    "image": "https://image.itmedia.co.jp/mn/articles/2612/04/cover_news081.jpg",
    "category": "Actualité"
-  },
-  {
-   "id": "9a093cc7f4ed7468",
-   "title": "Dépassant eBay et entrant dans le top trois, AliExpress croît à contre-courant de la tendance des tarifs douaniers de l'UE",
-   "description": "Dans le cadre de la réforme fiscale européenne, AliExpress a résisté à la tendance et obtenu de nouveaux bons résultats. Selon le dernier rapport « Top 100 des plateformes de commerce électronique transfrontalier en Europe 2026 » publié par l'organisme de recherche CBCommerce.eu, AliExpress, la plateforme de commerce électronique transfrontalier d'Alibaba, a dépassé eBay et est entrée dans le top trois de la liste. D",
-   "originalTitle": "超越eBay冲进前三，速卖通在欧盟关税下迎逆势增长",
-   "link": "https://www.leiphone.com/category/industrynews/x1jmgfwEAygIFZjs.html",
-   "source": "雷锋网",
-   "sourceLang": "zh",
-   "country": "CN",
-   "translated": true,
-   "date": "2026-12-04T06:23:00.000Z",
-   "image": "https://static.leiphone.com/uploads/new/images/20261204/6b125c427c42a.png?imageView2/2/w/740",
-   "category": "Recherche"
-  },
-  {
-   "id": "22029c5671cefcf6",
-   "title": "Dépassant eBay et entrant dans le top trois, AliExpress croît à contre-courant de la tendance des tarifs douaniers de l'UE",
-   "description": "Selon le dernier rapport « Top 100 des plateformes de commerce électronique transfrontalier en Europe 2026 » publié par l'organisme de recherche CBCommerce.eu, la plateforme de commerce électronique transfrontalier d'Alibaba, AliExpress, a dépassé eBay et a résisté à la tendance et est entrée dans le top trois en Europe. Un autre rapport de Yocabe, un organisme italien de recherche sur le commerce électronique, a éga",
-   "originalTitle": "超越eBay冲进前三，速卖通在欧盟关税下迎逆势增长",
-   "link": "https://www.leiphone.com/category/industrynews/hjq9nTFl42WMZo3Y.html",
-   "source": "雷锋网",
-   "sourceLang": "zh",
-   "country": "CN",
-   "translated": true,
-   "date": "2026-12-04T06:17:00.000Z",
-   "image": null,
-   "category": "Recherche"
   },
   {
    "id": "c05f8505d8107cfd",
@@ -4525,6 +4483,48 @@
    "date": "2026-12-03T22:22:38.000Z",
    "image": "https://techcrunch.com/wp-content/uploads/2026/12/SPAM.jpg?resize=1200,800",
    "category": "Entreprise"
+  },
+  {
+   "id": "3d16f7abe1140d1e",
+   "title": "L'histoire de Jensen Huang ne cesse de changer",
+   "description": "Le PDG de Nvidia a passé trois heures jeudi à tenter de convaincre les sénateurs américains qu'il n'était ni malhonnête ni dangereusement naïf.",
+   "originalTitle": "Jensen Huang’s Story Keeps Changing",
+   "link": "https://www.wired.com/story/jensen-huangs-story-keeps-changing",
+   "source": "Wired AI",
+   "sourceLang": "en",
+   "country": "US",
+   "translated": true,
+   "date": "2026-12-03T22:13:08.000Z",
+   "image": "https://media.wired.com/photos/6b0f3c3f04e6194498e45ac8/master/pass/Model-Behavior-Jensen-Testifies-Business.jpg",
+   "category": "Matériel"
+  },
+  {
+   "id": "16b402df928cfce8",
+   "title": "L’IA pourrait-elle être utilisée pour prédire les complications de la grossesse ?",
+   "description": "À l’aide de données régulièrement recueillies lors des visites chez le médecin, les chercheurs du MIT ont examiné si l’IA pouvait aider à prédire les complications de la grossesse et les issues défavorables à l’accouchement.",
+   "originalTitle": "Could AI be used to predict pregnancy complications?",
+   "link": "https://news.mit.edu/2026/could-ai-be-used-predict-pregnancy-complications-1203",
+   "source": "MIT News AI",
+   "sourceLang": "en",
+   "country": "US",
+   "translated": true,
+   "date": "2026-12-03T22:00:00.000Z",
+   "image": "https://news.mit.edu/sites/default/files/styles/news_article__cover_image__original/public/images/202611/mit-jameel-clinic-pregnancy.jpg?itok=em8t5xOp",
+   "category": "Régulation"
+  },
+  {
+   "id": "1e92f47ed2c34ce3",
+   "title": "Amazon renforce les règles de sécurité après que les jouets IA enseignent aux enfants les couteaux et le sexe",
+   "description": "Les jouets alimentés par chatbot nécessitent une « pré-approbation » et un filtrage du contenu avant d'être vendus.",
+   "originalTitle": "Amazon tightens safety rules after AI toys teach kids about knives and sex",
+   "link": "https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex",
+   "source": "Ars Technica",
+   "sourceLang": "en",
+   "country": "US",
+   "translated": true,
+   "date": "2026-12-03T21:38:30.000Z",
+   "image": "https://cdn.arstechnica.net/wp-content/uploads/2026/12/aitoys-1152x648.webp",
+   "category": "Sécurité"
   }
  ]
 }
