@@ -331,6 +331,7 @@ async function main() {
   const toTranslate = selected.filter((item) => item.sourceLang !== 'fr' && !/^fr/i.test(item.sourceLang))
   let translated = 0
   let cacheStats = { hits: 0, misses: 0 }
+  const failures = []
 
   if (translateEnabled && toTranslate.length) {
     try {
@@ -342,7 +343,15 @@ async function main() {
         description: item.description.slice(0, 420),
         lang: item.sourceLang,
       }))
-      const output = await translateBatch(entries, { to: 'fr', concurrency: 5, cache, budget: 900 })
+      const output = await translateBatch(entries, {
+        to: 'fr',
+        concurrency: 5,
+        cache,
+        budget: 900,
+        // Un champ laissé dans sa langue doit être annoncé, avec sa cause : sans
+        // cela l'édition publiait un titre japonais sans explication.
+        onFailure: (info) => failures.push(info),
+      })
       const byId = new Map(output.map((entry) => [entry.id, entry]))
       toTranslate.forEach((item, index) => {
         const result = byId.get(String(index))
@@ -360,6 +369,12 @@ async function main() {
       })
       cacheStats = cache.stats ? cache.stats() : { hits: 0, misses: 0 }
       console.log(`→ traduction : ${translated}/${toTranslate.length} articles (cache ${cacheStats.hits} hits)`)
+      if (failures.length) {
+        const reasons = new Map()
+        for (const failure of failures) reasons.set(failure.reason, (reasons.get(failure.reason) || 0) + 1)
+        const detail = [...reasons].map(([reason, count]) => `${reason} ×${count}`).join(', ')
+        console.warn(`   ⚠ ${failures.length} champ(s) restés en langue d'origine : ${detail}`)
+      }
     } catch (error) {
       console.warn(`→ traduction indisponible : ${error.message}`)
       toTranslate.forEach((item) => { item.translated = false })

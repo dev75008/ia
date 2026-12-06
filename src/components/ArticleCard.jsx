@@ -16,18 +16,20 @@ function ArticleCard({ article, index, onOpen, onPrefetch }) {
       onFocus={() => onPrefetch?.(article)}
       title={article.translated ? 'Lire la traduction en français' : undefined}
     >
-      <CardMedia image={article.image} title={article.title} translated={article.translated} />
+      <CardMedia image={article.image} title={article.title} translated={article.translated} lang={article.sourceLang} />
       <div className="card-body">
         <div className="card-meta">
           <span className="card-category">{article.category}</span>
           <span className="card-time"><Clock3 size={12} aria-hidden="true" />{relativeDate(article.date)}</span>
         </div>
-        <h3 className="card-title">{article.title}</h3>
-        {article.description ? <p className="card-excerpt">{article.description}</p> : null}
+        <h3 className="card-title" lang={article.translated ? undefined : article.sourceLang}>{article.title}</h3>
+        {article.description ? <p className="card-excerpt" lang={article.translated ? undefined : article.sourceLang}>{article.description}</p> : null}
         <div className="card-foot">
           <span className="card-source">
             {article.source}
-            {article.translated ? ` · ${languageName(article.sourceLang)} → FR` : ''}
+            {article.translated
+              ? ` · ${languageName(article.sourceLang)} → FR`
+              : article.sourceLang && !/^fr/i.test(article.sourceLang) ? ` · ${languageName(article.sourceLang)}` : ''}
           </span>
           <span className="card-read">{readMinutes(article.description || article.title)} min</span>
           <ArrowUpRight className="card-arrow" size={15} aria-hidden="true" />

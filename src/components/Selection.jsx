@@ -28,11 +28,11 @@ export default function Selection({ lead, selection, loading, total, onOpen, onP
             onFocus={() => onPrefetch?.(lead)}
             title={lead.translated ? 'Lire la traduction en français' : undefined}
           >
-            {lead.image ? <CardMedia image={lead.image} title={lead.title} translated={lead.translated} eager /> : null}
+            {lead.image ? <CardMedia image={lead.image} title={lead.title} translated={lead.translated} lang={lead.sourceLang} eager /> : null}
             <div className="lead-body">
               <span className="lead-category">{lead.category}</span>
-              <h3>{lead.title}</h3>
-              <p>{lead.description}</p>
+              <h3 lang={lead.translated ? undefined : lead.sourceLang}>{lead.title}</h3>
+              <p lang={lead.translated ? undefined : lead.sourceLang}>{lead.description}</p>
               <div className="lead-foot">
                 <span>{lead.source}</span>
                 <span>{relativeDate(lead.date)}</span>

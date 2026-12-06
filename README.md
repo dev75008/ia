@@ -71,8 +71,19 @@ sur les traductions.
 - Repli : `api.mymemory.translated.net`.
 - Cache persistant (`data/translations.json`, restauré par `actions/cache` en CI) : un
   texte déjà traduit n'est jamais redemandé.
-- Budget de 900 requêtes par exécution (titre et résumé), délai de 12 s par requête,
-  dégradation silencieuse : un article non traduit est publié tel quel, `translated: false`.
+- Budget de 900 requêtes par exécution (titre et résumé), délai de 12 s par requête.
+
+Résistance aux pannes. Une coupure réseau, un délai dépassé, un 429 ou un 5xx sont
+réessayés trois fois avec un délai doublant ; un 429 met toutes les files en pause, car le
+refus vise l'adresse IP, pas une requête. Les champs encore en échec sont repris **une
+seconde fois** en fin d'exécution, après une pause. Le log d'édition nomme alors les causes
+(`⚠ 2 champ(s) restés en langue d'origine : HTTP 429 ×2`). C'est ce qui manquait : un titre
+japonais est resté affiché tel quel dans l'édition du 7 décembre 2026, sans trace exploitable.
+
+Ce qui reste non traduit est assumé et visible : `translated: false` décrit le titre (la
+ligne que le lecteur voit), la carte porte alors un badge avec le code de langue d'origine
+(`ja`), et le lien mène à l'éditeur. `scripts/translate-regression.mjs` verrouille ces
+comportements hors ligne, en CI.
 
 ## Lecture immersive
 

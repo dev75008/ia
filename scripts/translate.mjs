@@ -51,8 +51,9 @@ const DEFAULT_TO = 'fr';
 const DEFAULT_BUDGET = 300;        // outbound attempts per translateBatch run
 const DEFAULT_CONCURRENCY = 4;
 const REQUEST_TIMEOUT_MS = 12_000; // per attempt, AbortSignal.timeout
-const RETRY_BACKOFF_MS = 450;      // one retry, jittered upward
-const MAX_ATTEMPTS = 2;            // primary attempt + one retry on 429/5xx
+const RETRY_BACKOFF_MS = 450;      // base delay, doubled on each attempt
+const MAX_ATTEMPTS = 3;            // primary attempt + two retries on transient faults
+const SECOND_PASS_DELAY_MS = 1_500; // breather before retrying the items that failed
 const MIN_MATCH = 0.5;             // MyMemory confidence floor
 const CACHE_VERSION = 1;
 const ENGINE_PRIORITY = ['azure', 'deepl', 'google', 'mymemory', 'cache', 'passthrough', 'budget', 'none'];
@@ -102,6 +103,31 @@ function httpError(status, detail) {
 
 const isRetryable = (e) => e && (e.status === 429 || (typeof e.status === 'number' && e.status >= 500));
 
+/**
+ * Transient transport faults. Node surfaces a dropped socket or a refused
+ * connection as `TypeError: fetch failed` with a `cause.code`, and a timeout as
+ * `TimeoutError`. A test, a fake fetch or a deterministic payload error never
+ * carries those markers, so they are not retried. Without this, one reset
+ * connection published the article in its original language.
+ */
+const TRANSIENT_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE', 'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT',
+]);
+
+const isTransient = (e) =>
+  Boolean(e) && (e.name === 'TimeoutError' || e.name === 'TypeError'
+    || TRANSIENT_CODES.has(e.code) || TRANSIENT_CODES.has(e.cause?.code));
+
+/** Human-readable failure, short enough for a build log. */
+function describeError(e) {
+  if (!e) return 'échec inconnu';
+  if (e.code === 'BUDGET') return 'budget épuisé';
+  if (e.status) return `HTTP ${e.status}`;
+  if (e.name === 'TimeoutError') return 'délai dépassé';
+  return String(e.message || e.name || 'échec').slice(0, 120);
+}
+
 /* -------------------------------------------------------------- html entities */
 
 /**
@@ -148,10 +174,12 @@ function decodeStrayEntities(source, translated) {
  * Per-run context: counts every outbound attempt against a hard budget so a
  * scheduled build cannot hammer the endpoint, and pins the fetch seam.
  */
-function createContext({ signal, fetchImpl, timeoutMs, budget, deeplKey, azureKey, azureRegion }) {
+function createContext({ signal, fetchImpl, timeoutMs, budget, deeplKey, azureKey, azureRegion, retryBaseMs }) {
   let remaining = Number.isFinite(budget) && budget >= 0 ? budget : DEFAULT_BUDGET;
+  let pauseUntil = 0;
   return {
     timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : REQUEST_TIMEOUT_MS,
+    retryBaseMs: Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BACKOFF_MS,
     fetchImpl: typeof fetchImpl === 'function' ? fetchImpl : globalThis.fetch,
     signal,
     // An empty key disables the engine and leaves the free ones in charge.
@@ -166,6 +194,18 @@ function createContext({ signal, fetchImpl, timeoutMs, budget, deeplKey, azureKe
     take() {
       if (remaining <= 0) throw budgetSignal();
       remaining -= 1;
+    },
+    /**
+     * Shared breather. A 429 is a statement about the caller's IP, not about
+     * one request: without a common pause the other lanes keep hammering and the
+     * whole batch fails at once.
+     */
+    coolDown(ms) {
+      pauseUntil = Math.max(pauseUntil, Date.now() + ms);
+    },
+    async gate() {
+      const wait = pauseUntil - Date.now();
+      if (wait > 0) await sleep(wait);
     },
   };
 }
@@ -185,6 +225,7 @@ function checkSignal(ctx) {
 async function request(ctx, url, { accept = 'application/json, text/plain, */*', method = 'GET', body, headers } = {}) {
   checkSignal(ctx);
   ctx.take();
+  await ctx.gate();
   const res = await ctx.fetchImpl(url, {
     method,
     body,
@@ -197,15 +238,23 @@ async function request(ctx, url, { accept = 'application/json, text/plain, */*',
   return { status: res.status, text };
 }
 
-/** Single retry on 429/5xx with short jittered backoff; everything else fails fast. */
+/**
+ * Retries on transient faults (dropped socket, timeout, 429, 5xx) with a
+ * doubling delay. A real caller abort still escapes immediately.
+ */
 async function withRetry(ctx, doRequest) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await doRequest();
     } catch (e) {
-      const canRetry = attempt < MAX_ATTEMPTS && isRetryable(e) && !ctx.signal?.aborted;
+      const canRetry = attempt < MAX_ATTEMPTS
+        && (isRetryable(e) || isTransient(e))
+        && !ctx.signal?.aborted;
       if (!canRetry) throw e;
-      await sleep(RETRY_BACKOFF_MS + Math.floor(Math.random() * 250));
+      const delay = ctx.retryBaseMs * 2 ** (attempt - 1) + Math.floor(Math.random() * 250);
+      // A refused window is shared: every lane waits, not just this one.
+      if (e?.status === 429) ctx.coolDown(delay * 2);
+      await sleep(delay);
     }
   }
 }
@@ -348,27 +397,34 @@ async function viaMyMemory(ctx, text, from, to) {
  * Returns { text, engine } where engine is 'none' when the original survives.
  */
 async function translateOne(ctx, text, from, to) {
-  if (!isTranslatable(text)) return { text: typeof text === 'string' ? text : '', engine: 'none' };
+  if (!isTranslatable(text)) return { text: typeof text === 'string' ? text : '', engine: 'none', reason: '' };
 
   // Same language, or already the target: never spend a request.
   if (baseLang(from) === baseLang(to)) {
-    return { text, engine: 'passthrough' };
+    return { text, engine: 'passthrough', reason: '' };
   }
 
   let sawBudget = false;
+  let lastError = null;
   // Entities are swapped for placeholders so the engines cannot decode them.
   const shielded = protectEntities(text);
   const finish = (raw, engine) => ({
     text: decodeStrayEntities(text, restoreEntities(raw, shielded.tokens)),
     engine,
+    reason: '',
   });
+
+  const note = (e) => {
+    if (e?.code === 'BUDGET') sawBudget = true;
+    if (e?.name === 'AbortError' && ctx.signal?.aborted) throw e;
+    lastError = e;
+  };
 
   if (ctx.azure.key) {
     try {
       return finish(await viaAzure(ctx, shielded.text, from, to), 'azure');
     } catch (e) {
-      if (e?.code === 'BUDGET') sawBudget = true;
-      if (e?.name === 'AbortError' && ctx.signal?.aborted) throw e;
+      note(e);
     }
   }
 
@@ -376,16 +432,14 @@ async function translateOne(ctx, text, from, to) {
     try {
       return finish(await viaDeepL(ctx, shielded.text, from, to), 'deepl');
     } catch (e) {
-      if (e?.code === 'BUDGET') sawBudget = true;
-      if (e?.name === 'AbortError' && ctx.signal?.aborted) throw e;
+      note(e);
     }
   }
 
   try {
     return finish(await viaGoogle(ctx, shielded.text, from, to), 'google');
   } catch (e) {
-    if (e?.code === 'BUDGET') sawBudget = true;
-    if (e?.name === 'AbortError' && ctx.signal?.aborted) throw e;
+    note(e);
   }
 
   // MyMemory cannot resolve 'auto' or a blank source language, so skip it then.
@@ -394,12 +448,15 @@ async function translateOne(ctx, text, from, to) {
     try {
       return finish(await viaMyMemory(ctx, shielded.text, fallbackFrom, to), 'mymemory');
     } catch (e) {
-      if (e?.code === 'BUDGET') sawBudget = true;
-      if (e?.name === 'AbortError' && ctx.signal?.aborted) throw e;
+      note(e);
     }
   }
 
-  return { text, engine: sawBudget ? 'budget' : 'none' };
+  return {
+    text,
+    engine: sawBudget ? 'budget' : 'none',
+    reason: sawBudget ? 'budget épuisé' : describeError(lastError),
+  };
 }
 
 /* -------------------------------------------------------------------- cache */
@@ -546,15 +603,18 @@ function combineEngines(engines) {
  *             translated, engine }]  — same order, same ids, same length.
  *
  * Options:
- *   to           target language, default 'fr'
- *   concurrency  items in flight, default 4 (see TRANSLATE-NOTES on 429s)
- *   cache        object from createCache(); persisted automatically at the end
- *   budget       max outbound attempts for the whole run, default 300
- *   fetchImpl    fetch replacement (test seam / custom dispatcher)
- *   signal       AbortSignal for the whole run
- *   deeplKey     DeepL key; defaults to $DEEPL_API_KEY, empty disables DeepL
- *   azureKey     Azure Translator key; defaults to $AZURE_TRANSLATOR_KEY
- *   azureRegion  Azure region; defaults to $AZURE_TRANSLATOR_REGION
+ *   to                target language, default 'fr'
+ *   concurrency       items in flight, default 4 (see TRANSLATE-NOTES on 429s)
+ *   cache             object from createCache(); persisted automatically at the end
+ *   budget            max outbound attempts for the whole run, default 300
+ *   fetchImpl         fetch replacement (test seam / custom dispatcher)
+ *   signal            AbortSignal for the whole run
+ *   deeplKey          DeepL key; defaults to $DEEPL_API_KEY, empty disables DeepL
+ *   azureKey          Azure Translator key; defaults to $AZURE_TRANSLATOR_KEY
+ *   azureRegion       Azure region; defaults to $AZURE_TRANSLATOR_REGION
+ *   retryBaseMs       base delay of the retry backoff, default 450
+ *   secondPassDelayMs pause before retrying the fields that failed, default 1500
+ *   onFailure         called per field left untranslated: { id, field, reason }
  */
 export async function translateBatch(entries, options = {}) {
   const {
@@ -569,87 +629,130 @@ export async function translateBatch(entries, options = {}) {
     deeplKey,
     azureKey,
     azureRegion,
+    retryBaseMs,
+    secondPassDelayMs = SECOND_PASS_DELAY_MS,
+    onFailure,
   } = options;
 
   if (!Array.isArray(entries) || entries.length === 0) return [];
 
   const target = baseLang(to) || DEFAULT_TO;
-  const ctx = createContext({ signal, fetchImpl, timeoutMs, budget, deeplKey, azureKey, azureRegion });
+  const ctx = createContext({ signal, fetchImpl, timeoutMs, budget, deeplKey, azureKey, azureRegion, retryBaseMs });
   const lanes = Math.max(1, Math.min(Number.isFinite(concurrency) && concurrency > 0 ? Math.floor(concurrency) : DEFAULT_CONCURRENCY, 32));
 
+  const normalize = (raw) => {
+    const entry = raw && typeof raw === 'object' ? raw : {};
+    return {
+      id: entry.id,
+      title: typeof entry.title === 'string' ? entry.title : '',
+      description: typeof entry.description === 'string' ? entry.description : '',
+      from: typeof entry.lang === 'string' && entry.lang.trim() ? entry.lang.trim() : 'auto',
+    };
+  };
+
+  const report = (failure) => {
+    try {
+      onFailure?.(failure);
+    } catch {
+      /* a reporting bug must not fail the batch */
+    }
+  };
+
   /** Resolve one field: cache, then engines, then the untouched original. */
-  async function translateField(text, from, engines) {
-    const original = typeof text === 'string' ? text : '';
-    if (!isTranslatable(original)) {
-      if (original) engines.push('passthrough');
-      return original;
-    }
-    if (baseLang(from) === target) {
-      engines.push('passthrough');
-      return original;
-    }
+  async function translateField(original, from) {
+    if (!isTranslatable(original)) return { text: original, changed: false, engine: '' };
+    if (baseLang(from) === target) return { text: original, changed: false, engine: 'passthrough' };
     const key = cacheKey(from, original, target);
     const hit = cache ? cache.get(key) : null;
-    if (hit && typeof hit.t === 'string' && hit.t.trim()) {
-      engines.push('cache');
-      return hit.t;
+    if (hit && typeof hit.t === 'string' && hit.t.trim()) return { text: hit.t, changed: true, engine: 'cache' };
+    const { text: out, engine, reason } = await translateOne(ctx, original, from, target);
+    if (TRANSLATING_ENGINES.has(engine)) {
+      if (cache) cache.set(key, { t: out, d: original });
+      return { text: out, changed: true, engine };
     }
-    const { text: out, engine } = await translateOne(ctx, original, from, target);
-    engines.push(engine);
-    const changed = TRANSLATING_ENGINES.has(engine);
-    if (changed && cache) cache.set(key, { t: out, d: original });
-    return changed ? out : original;
+    return { text: original, changed: false, engine, reason: reason || 'traduction indisponible' };
   }
 
   const results = new Array(entries.length);
-  let cursor = 0;
+  const state = entries.map(() => ({ title: null, description: null, engines: [] }));
+  const queue = [];
 
-  async function worker() {
-    while (cursor < entries.length) {
-      const index = cursor++;
-      const entry = entries[index] && typeof entries[index] === 'object' ? entries[index] : {};
-      const title = typeof entry.title === 'string' ? entry.title : '';
-      const description = typeof entry.description === 'string' ? entry.description : '';
-      const from = typeof entry.lang === 'string' && entry.lang.trim() ? entry.lang.trim() : 'auto';
-      const engines = [];
-
-      // French sources never touch the network and keep their exact bytes.
-      if (baseLang(from) === target) {
-        results[index] = {
-          id: entry.id,
-          title,
-          description,
-          originalTitle: title,
-          originalDescription: description,
-          translated: false,
-          engine: 'passthrough',
-        };
-        continue;
-      }
-
-      let outTitle = title;
-      let outDescription = description;
-      try {
-        outTitle = await translateField(title, from, engines);
-        outDescription = await translateField(description, from, engines);
-      } catch (e) {
-        // Abort is the only failure allowed to escape; per-item errors degrade.
-        if (e?.name === 'AbortError' && signal?.aborted) throw e;
-      }
-
+  for (let index = 0; index < entries.length; index++) {
+    const entry = normalize(entries[index]);
+    // French sources never touch the network and keep their exact bytes.
+    if (baseLang(entry.from) === target) {
       results[index] = {
         id: entry.id,
-        title: outTitle,
-        description: outDescription,
-        originalTitle: title,
-        originalDescription: description,
-        translated: engines.some((e) => TRANSLATING_ENGINES.has(e) || e === 'cache'),
-        engine: combineEngines(engines),
+        title: entry.title,
+        description: entry.description,
+        originalTitle: entry.title,
+        originalDescription: entry.description,
+        translated: false,
+        engine: 'passthrough',
       };
+      continue;
+    }
+    queue.push({ index, field: 'titre', text: entry.title, from: entry.from });
+    if (isTranslatable(entry.description)) {
+      queue.push({ index, field: 'description', text: entry.description, from: entry.from });
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(lanes, entries.length) }, worker));
+  async function processTask(task) {
+    let outcome;
+    try {
+      outcome = await translateField(task.text, task.from);
+    } catch (e) {
+      // Abort is the only failure allowed to escape; per-field errors degrade.
+      if (e?.name === 'AbortError' && signal?.aborted) throw e;
+      outcome = { text: task.text, changed: false, engine: 'none', reason: describeError(e) };
+    }
+    const bucket = state[task.index];
+    bucket[task.field === 'titre' ? 'title' : 'description'] = outcome;
+    if (outcome.engine) bucket.engines.push(outcome.engine);
+    return outcome;
+  }
+
+  async function runQueue(tasks) {
+    const failed = [];
+    let cursor = 0;
+    const runners = Array.from({ length: Math.min(lanes, tasks.length) }, async () => {
+      while (cursor < tasks.length) {
+        const task = tasks[cursor++];
+        const outcome = await processTask(task);
+        if (!outcome.changed) failed.push({ ...task, reason: outcome.reason });
+      }
+    });
+    await Promise.all(runners);
+    return failed;
+  }
+
+  // A single pass left the articles whose request was refused at the worst moment
+  // in their source language for the whole edition. The failed fields get one
+  // more chance once the burst has cleared.
+  let failed = await runQueue(queue);
+  if (failed.length && secondPassDelayMs >= 0) {
+    if (secondPassDelayMs > 0) await sleep(secondPassDelayMs);
+    failed = await runQueue(failed);
+  }
+  for (const failure of failed) report({ id: entries[failure.index]?.id, field: failure.field, reason: failure.reason });
+
+  for (let index = 0; index < entries.length; index++) {
+    if (results[index]) continue;
+    const entry = normalize(entries[index]);
+    const bucket = state[index];
+    results[index] = {
+      id: entry.id,
+      title: bucket.title?.text ?? entry.title,
+      description: bucket.description?.text ?? entry.description,
+      originalTitle: entry.title,
+      originalDescription: entry.description,
+      // `translated` describes the title: that is the line the reader sees. A
+      // French summary under a Japanese headline is not a translated card.
+      translated: Boolean(bucket.title?.changed),
+      engine: combineEngines(bucket.engines),
+    };
+  }
 
   if (cache && autoSave && typeof cache.save === 'function') {
     try {

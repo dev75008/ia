@@ -39,6 +39,11 @@ jobs:
       - name: Translation wiring check
         run: node scripts/translate-smoke.mjs
 
+      # Panne transitoire, 429, seconde passe : une édition ne doit pas publier
+      # un titre japonais parce qu'une connexion a été coupée au mauvais moment.
+      - name: Translation robustness check
+        run: node scripts/translate-regression.mjs
+
       # Contrôle hors ligne du parseur : verrouille le nettoyage du HTML échappé
       # et des extraits « lire l'original » qui s'affichaient dans les cartes.
       - name: Parser regression check

@@ -1,8 +1,11 @@
 import { memo, useState } from 'react'
 
-function CardMedia({ image, title, translated, eager = false }) {
+function CardMedia({ image, title, translated, lang, eager = false }) {
   const [broken, setBroken] = useState(false)
   const show = Boolean(image) && !broken
+  // Une carte non traduite s'affiche dans sa langue : le dire, plutôt que de
+  // laisser croire à un texte français.
+  const native = !translated && lang && !/^fr/i.test(lang)
 
   return (
     <div className={`card-media${show ? '' : ' is-fallback'}`}>
@@ -20,6 +23,7 @@ function CardMedia({ image, title, translated, eager = false }) {
         <span className="media-glyph" aria-hidden="true">{title.slice(0, 1)}</span>
       )}
       {translated ? <span className="lang-flag">traduit</span> : null}
+      {native ? <span className="lang-flag is-original" title="Article non traduit : publié dans sa langue d’origine">{lang}</span> : null}
     </div>
   )
 }

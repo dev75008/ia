@@ -39,10 +39,10 @@ export default function Hero({ headline, stats, loading, onOpen, onReload }) {
             onClick={(event) => onOpen(event, headline)}
             title={headline.translated ? 'Lire la traduction en français' : undefined}
           >
-            <CardMedia image={headline.image} title={headline.title} translated={headline.translated} eager />
+            <CardMedia image={headline.image} title={headline.title} translated={headline.translated} lang={headline.sourceLang} eager />
             <div className="hero-feature-body">
               <span className="hero-feature-label">à la une · {headline.category}</span>
-              <h2>{headline.title}</h2>
+              <h2 lang={headline.translated ? undefined : headline.sourceLang}>{headline.title}</h2>
               <div className="hero-feature-foot">
                 <span>{headline.source}</span>
                 <span>{relativeDate(headline.date)}</span>

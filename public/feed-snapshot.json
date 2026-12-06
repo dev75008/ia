@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-06T23:19:16.071Z",
+ "updatedAt": "2026-12-06T23:58:02.536Z",
  "articleCount": 280,
  "sourceCount": 50,
  "translatedCount": 217,
@@ -60,7 +60,7 @@
    "country": "CN",
    "scope": "tech",
    "status": "ok",
-   "count": 5,
+   "count": 6,
    "via": null,
    "error": null
   },
@@ -108,7 +108,7 @@
    "country": "US",
    "scope": "tech",
    "status": "ok",
-   "count": 4,
+   "count": 3,
    "via": null,
    "error": null
   },
@@ -606,6 +606,34 @@
   }
  ],
  "articles": [
+  {
+   "id": "5b3695fb862ec79d",
+   "title": "[Titanium Morning News] Le développement de l'aérospatiale commerciale accueille un autre déploiement important : 7 plates-formes de test publiques ont été publiées, et il existe un système standard (version 1.0) pour les fusées réutilisables ; à partir d'aujourd'hui, les actions américaines seront négociées toute la nuit, et les échanges d'actions américaines et les actions A se chevaucheront pendant 3,5 heures ; après Huang Renxun, de nombreux géants américains de la technologie ont créé des « salles de guerre » pour s'entraîner à répondre aux demandes du Congrès",
+   "description": "À partir d'aujourd'hui, l'indice technologique Hang Seng subira un ajustement majeur et les actions constitutives de l'indice technologique Hang Seng seront étendues à 50 ; les micro-courts dramatiques renforceront la supervision et Hongguo nettoiera les étiquettes de classification telles que « Rebirth », « Sweet Pet » et « Time Travel » ; le procureur général des États-Unis a déclaré qu'il n'existait actuellement a",
+   "originalTitle": "【钛晨报】商业航天发展再迎重要部署：7个公共试验平台发布，复用火箭有了标准体系（1.0版）；今日起美股要通宵交易了，美股交易与A股将重合3.5小时；黄仁勋之后，美国多家科技巨头成立“作战室”，演练如何应对国会质询",
+   "link": "https://www.tmtpost.com/8230842.html",
+   "source": "钛媒体",
+   "sourceLang": "zh",
+   "country": "CN",
+   "translated": true,
+   "date": "2026-12-06T23:20:00.000Z",
+   "image": "https://images.tmtpost.com/uploads/images/2026/12/a340e34ed6c3479715a1be2232ba47f2_1796574456.jpg",
+   "category": "Entreprise"
+  },
+  {
+   "id": "72e97933eed326b2",
+   "title": "Comment votre banque gère-t-elle le problème de « on ne sait pas qui a utilisé le LLM et dans quelle mesure le LLM a été utilisé » dans le développement basé sur l'IA ?",
+   "description": "Minna no Bank et Zero Bank Design Factory, qui sont en charge du développement et de l'exploitation du système de la banque, développent une plate-forme pour gérer de manière centralisée l'accès à LLM afin de résoudre des problèmes tels que l'augmentation du coût d'utilisation de LLM en raison de l'expansion du développement basé sur l'IA et de la réponse aux audits. Comment ça marche ?",
+   "originalTitle": "AI駆動開発で陥る「誰がどれほどLLMを使ったのか不明」、みんなの銀行はどう対処？",
+   "link": "https://atmarkit.itmedia.co.jp/ait/articles/2612/07/news018.html",
+   "source": "ITmedia AI+",
+   "sourceLang": "ja",
+   "country": "JP",
+   "translated": true,
+   "date": "2026-12-06T23:00:00.000Z",
+   "image": "https://image.itmedia.co.jp/ait/articles/2612/07/cover_news018.jpg",
+   "category": "Actualité"
+  },
   {
    "id": "4cb90ae64fa2bd9c",
    "title": "Le « langage écrit » n’est-il plus une arme ? Un ancien ingénieur de Niconico parle des stratégies de survie à l'ère de l'IA",
@@ -4443,20 +4471,6 @@
    "category": "Matériel"
   },
   {
-   "id": "cd50a27dc2f960f6",
-   "title": "Les documents créés par les « employés de l’IA » seront-ils vérifiés plus facilement que les documents humains ? L'Université de Boston/BCG mène une expérience auprès de 800 managers",
-   "description": "L'article « Putting AI on the Org Chart: Evidence on Representative and Accountability », publié par des chercheurs de l'Université de Boston et du Boston Consulting Group (BCG), examine comment le fait de qualifier l'IA d'employé plutôt que d'outil modifie le comportement des managers.",
-   "originalTitle": "「AI社員」が作った資料、人の書類よりチェックが甘くなる？ ボストン大・BCGが管理職800人で実験",
-   "link": "https://www.itmedia.co.jp/news/article/2612/04/2000003675",
-   "source": "ITmedia AI+",
-   "sourceLang": "ja",
-   "country": "JP",
-   "translated": true,
-   "date": "2026-12-03T23:00:00.000Z",
-   "image": "https://www.itmedia.co.jp/news/article/ogp/2612/04/2000003675/10013622/2048",
-   "category": "Recherche"
-  },
-  {
    "id": "dd6541651691b1f1",
    "title": "Les rumeurs sur l’apocalypse de l’IA du chiffrement continuent d’affluer",
    "description": "Les avertissements sont devenus désastreux. \"N'ignorez pas cela. Ne le sous-estimez pas\", a écrit Matthew Prince, PDG de Cloudflare, sur X. \"En entendant… c'est probablement fini pour [Bitcoin]\", lit-on dans un article populaire de X. Des normes de cryptage plus avancées sont nécessaires « dès que possible », a déclaré un groupe regroupant certaines des entreprises technologiques les plus puissantes au monde. Des rum",
@@ -4511,20 +4525,6 @@
    "date": "2026-12-03T22:00:00.000Z",
    "image": "https://news.mit.edu/sites/default/files/styles/news_article__cover_image__original/public/images/202611/mit-jameel-clinic-pregnancy.jpg?itok=em8t5xOp",
    "category": "Régulation"
-  },
-  {
-   "id": "1e92f47ed2c34ce3",
-   "title": "Amazon renforce les règles de sécurité après que les jouets IA enseignent aux enfants les couteaux et le sexe",
-   "description": "Les jouets alimentés par chatbot nécessitent une « pré-approbation » et un filtrage du contenu avant d'être vendus.",
-   "originalTitle": "Amazon tightens safety rules after AI toys teach kids about knives and sex",
-   "link": "https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex",
-   "source": "Ars Technica",
-   "sourceLang": "en",
-   "country": "US",
-   "translated": true,
-   "date": "2026-12-03T21:38:30.000Z",
-   "image": "https://cdn.arstechnica.net/wp-content/uploads/2026/12/aitoys-1152x648.webp",
-   "category": "Sécurité"
   }
  ]
 }

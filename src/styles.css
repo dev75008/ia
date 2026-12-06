@@ -1105,6 +1105,12 @@ figure {
   text-transform: uppercase;
 }
 
+.lang-flag.is-original {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
 .card-body {
   display: flex;
   flex: 1;
