@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { feedLanguage, decodeEntities, parseFeed } from './feed-parse.mjs'
+import { isRelevant, categorize } from './relevance.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
@@ -37,25 +38,6 @@ const UA = 'IA-News/2.0 (+https://actuia.duckdns.org; lecteur de flux RSS)'
 // dans la plupart des cas.
 const FEED_TIMEOUT = 25_000
 const FEED_ATTEMPTS = 2
-const RELEVANT = /(\bia\b|\bai\b|intelligence artificielle|ia générative|ia agentique|machine learning|apprentissage automatique|deep learning|llm|modèle de langage|agents? intelligents?|chatgpt|openai|anthropic|mistral|gemini|llama|copilot|gpt-|claude|nvidia|robotique|humanoïde|informatique quantique|quantum computing|semi-conducteur|puces? ia|人工智能|生成式|大模型|大语言模型|机器学习|深度学习|智能体|多模态|算法|算力|芯片|半导体|机器人|人形机器人|自动驾驶|数据中心|英伟达|黄仁勋|谷歌|字节跳动|豆包|百度|文心|阿里|通义|腾讯|混元|华为|昇腾|月之暗面|智谱|商汤|科大讯飞)/i
-
-const CATEGORIES = [
-  ['Sécurité', /cyberattaque|cybersécurité|sécurité|vulnérabilité|piratage|deepfake|fraude|malware|faille|安全|攻击|漏洞|黑客|诈骗|深度伪造|隐私|勒索/i],
-  ['Régulation', /réglement|régul|loi\b|ai act|ai act|textes?|législat|éthique|droit|commission européenne|tribunal|cnil|rgpd|procès|监管|法规|政策|法律|合规|欧盟|反垄断|诉讼|立法/i],
-  ['Robotique', /robot|humanoïde|autonom|drone|robotique|véhicule autonome|机器人|人形|自动驾驶|无人机|具身|机械臂/i],
-  ['Recherche', /recherche|chercheur|étude|scientifi|universit|institut|laboratoire|papier|arxiv|benchmark|entraînement|dataset|研究|论文|科学家|实验室|大学|基准|训练|数据集|开源/i],
-  ['Entreprise', /entreprise|invest|startup|levée de fonds|acquisition|partenariat|déploiement|emploi|marché|bourse|valeurs?|milliards?|rachat|融资|投资|收购|上市|公司|企业|合作|营收|估值|裁员|创业/i],
-  ['Modèles', /génératif|chatgpt|openai|anthropic|mistral|gemini|llama|copilot|gpt-|modèle|claude|diffusion|multimodal|fine-tun|大模型|生成式|多模态|推理|智能体|算法|文心|通义|豆包|混元/i],
-  ['Matériel', /nvidia|gpu\b|tpu\b|puces?|semi-conducteur|datacenter|data center|refroidissement|arm\b|tsmc|gravure|芯片|半导体|算力|数据中心|英伟达|台积电|存储|服务器/i],
-  ['Société', /société|sociétal|formation|école|éducation|santé|hôpital|art|culture|média|opinion|public|citoyen|consommateur|教育|医疗|就业|社会|文化|用户|生活/i],
-]
-
-export function categorize(text) {
-  const value = text.toLowerCase()
-  for (const [name, pattern] of CATEGORIES) if (pattern.test(value)) return name
-  return 'Actualité'
-}
-
 // Beaucoup de flux ne publient dans <description> qu'un lien « lire l'original ».
 // Après nettoyage il ne reste qu'un fragment inutile : on vide l'extrait plutôt que
 // d'afficher cette bouillie sous le titre.
@@ -173,6 +155,11 @@ async function requestFeed(url) {
     }
     const xml = await response.text()
     if (!/<(item|entry)[\s>]/i.test(xml)) {
+      // Flux valide mais vide : arXiv ne publie rien certains jours. Ce n'est pas
+      // une panne, et l'annoncer comme telle ferait croire à un incident.
+      if (/<rss[\s>]|<feed[\s>]/i.test(xml)) {
+        return { status: 'ok', xml, items: [], error: null, ms: Date.now() - started }
+      }
       return { status: 'error', error: 'réponse non RSS (page de blocage ?)', retry: true, ms: Date.now() - started }
     }
     const items = parseFeed(xml).slice(0, limit)
@@ -298,8 +285,7 @@ async function main() {
     }
     let kept = 0
     for (const item of feed.items) {
-      const haystack = `${item.title} ${item.description}`
-      if (feed.scope !== 'ai' && !RELEVANT.test(haystack)) continue
+      if (!isRelevant(item.title, item.description, feed.scope, feed.declaredLang || feed.lang)) continue
       const key = canonical(item.link)
       if (seen.has(key)) continue
       seen.add(key)

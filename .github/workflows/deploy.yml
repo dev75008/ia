@@ -44,6 +44,12 @@ jobs:
       - name: Parser regression check
         run: node scripts/parse-regression.mjs
 
+      # Contrôle hors ligne du filtre de pertinence : verrouille le cas qui a
+      # laissé passer un reportage du Temps dans l'édition (« j'ai » satisfaisait
+      # le motif \bai\b) et l'inclusion des vrais sujets IA.
+      - name: Relevance regression check
+        run: node scripts/relevance-regression.mjs
+
       # Les caches de traduction et de vignettes évitent de refaire le même travail
       # à chaque édition.
       - name: Restore translation and image caches

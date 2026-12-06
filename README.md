@@ -45,6 +45,17 @@ spécialisé IA, aucun filtre. Portée `tech` : les articles sont filtrés par m
 publication — les motifs couvrent le français, l'anglais et le chinois (人工智能, 大模型,
 芯片, 机器人, 智能体…).
 
+Un flux `tech` doit viser une rubrique technologique, jamais la une d'un journal
+généraliste : `articles.rss` du Temps mêlait sport, politique et culture au fil IA. Le
+Temps est donc suivi par sa rubrique `cyber/intelligence-artificielle.rss`.
+
+Le filtre est verrouillé par `scripts/relevance-regression.mjs`, exécuté en CI. Deux
+règles y sont testées. Les sigles courts « AI » et « IA » ne comptent qu'en capitales et
+jamais collés à une lettre latine : un `\bai\b` insensible à la casse acceptait « j'ai »
+et « ai » (préposition italienne), ce qui a fait publier un reportage sur les civils
+ukrainiens détenus en Russie dans une édition d'IA. En italien, seule la graphie « Ia »
+est admise en plus, jamais « Ai ».
+
 Pour ajouter une source : ajouter une entrée, vérifier qu'elle répond, lancer
 `npm run feeds` en local. Une source en erreur reste affichée dans la section Sources du
 site avec son état — elle n'est jamais masquée.
@@ -95,6 +106,8 @@ npm run build:local # même build, sans rechargement du fichier de config (envir
 | `data/translations.json` | Cache de traduction (non versionné) |
 | `data/images.json` | Cache des vignettes `og:image` (non versionné) |
 | `scripts/fetch-feeds.mjs` | Édition : collecte, filtre, vignettes, traduction, snapshot |
+| `scripts/relevance.mjs` | Filtre de pertinence IA et classement en rubriques |
+| `scripts/relevance-regression.mjs` | Contrôle hors ligne du filtre (faux positifs « j'ai », « ai ») |
 | `scripts/feed-parse.mjs` | Analyse RSS/Atom tolérante, sans dépendance |
 | `scripts/translate.mjs` | Traduction FR avec cache et repli |
 | `scripts/build.mjs` | Build local (contourne le chargement de config du CLI) |

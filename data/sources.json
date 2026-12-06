@@ -226,9 +226,9 @@
     "tier": 1
   },
   {
-    "name": "Le Temps",
-    "url": "https://www.letemps.ch/articles.rss",
-    "homepage": "https://www.letemps.ch",
+    "name": "Le Temps Cyber",
+    "url": "https://www.letemps.ch/cyber/intelligence-artificielle.rss",
+    "homepage": "https://www.letemps.ch/cyber/intelligence-artificielle",
     "lang": "fr",
     "country": "CH",
     "scope": "tech",
